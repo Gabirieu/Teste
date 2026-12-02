@@ -139,6 +139,13 @@ function ListaAgendamentos({ data, agendamentos, remover }: {
     .filter(item => item.data === data)
     .sort((a, b) => a.horario.localeCompare(b.horario))
 
+  const grupos = lista.reduce<Record<string, Agendamento[]>>((resultado, item) => {
+    const hora = Number(item.horario.split(':')[0])
+    const periodo = periodos.find(p => hora >= p.inicio && hora <= p.fim)
+    if (periodo) (resultado[periodo.nome] ??= []).push(item)
+    return resultado
+  }, {})
+
   return (
     <main>
       <h2>Sua agenda</h2>
@@ -146,10 +153,7 @@ function ListaAgendamentos({ data, agendamentos, remover }: {
 
       {periodos.map(periodo => (
         <Periodo key={periodo.nome} {...periodo} remover={remover}
-          agendamentos={lista.filter(item => {
-            const hora = Number(item.horario.split(':')[0])
-            return hora >= periodo.inicio && hora <= periodo.fim
-          })}
+          agendamentos={grupos[periodo.nome] || []}
         />
       ))}
     </main>
@@ -166,7 +170,17 @@ export default function App() {
 
   const [agendamentos, setAgendamentos] = useState<Agendamento[]>(() => {
     try {
-      return JSON.parse(localStorage.getItem('agendamentos') || '[]')
+      const salvo = localStorage.getItem('agendamentos')
+      if (salvo) {
+        const lista = JSON.parse(salvo)
+        return Array.isArray(lista) ? lista : []
+      }
+
+      // Recupera os agendamentos da primeira versão.
+      const antigos = JSON.parse(localStorage.getItem('hairday.appointments.v1') || '[]')
+      return Array.isArray(antigos) ? antigos.map(item => ({
+        id: item.id, nome: item.client, data: item.date, horario: item.time
+      })) : []
     } catch {
       return []
     }
